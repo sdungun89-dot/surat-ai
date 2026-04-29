@@ -1,0 +1,82 @@
+export default async function handler(req, res) {
+  // hanya izinkan POST
+  if (req.method !== "POST") {
+    return res.status(405).json({ message: "Method not allowed" });
+  }
+
+  const { jenis, nama, ttl, alamat, keterangan } = req.body;
+
+  let template = "";
+
+  // Template berdasarkan jenis surat
+  if (jenis === "kerja") {
+    template = `
+SURAT KETERANGAN KERJA
+
+Nama: ${nama}
+Tempat/Tgl Lahir: ${ttl}
+Alamat: ${alamat}
+
+Adalah benar merupakan karyawan.
+
+Keterangan:
+${keterangan}
+`;
+  }
+
+  if (jenis === "usaha") {
+    template = `
+SURAT KETERANGAN USAHA
+
+Nama: ${nama}
+Alamat: ${alamat}
+
+Memiliki usaha.
+
+Keterangan:
+${keterangan}
+`;
+  }
+
+  if (jenis === "domisili") {
+    template = `
+SURAT KETERANGAN DOMISILI
+
+Nama: ${nama}
+Alamat: ${alamat}
+
+Berdomisili di alamat tersebut.
+
+Keterangan:
+${keterangan}
+`;
+  }
+
+  try {
+    // Kirim ke AI
+    const aiRes = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + process.env.OPENAI_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "gpt-5.3",
+        input: `Rapikan dan ubah menjadi bahasa surat resmi Indonesia yang rapi dan formal:\n${template}`
+      })
+    });
+
+    const aiData = await aiRes.json();
+
+    // Ambil hasil teks dari AI
+    const hasil =
+      aiData.output?.[0]?.content?.[0]?.text || "Gagal generate surat";
+
+    res.status(200).json({ hasil });
+
+  } catch (error) {
+    res.status(500).json({
+      hasil: "Terjadi error: " + error.message
+    });
+  }
+}
